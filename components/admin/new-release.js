@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import PlaceholderForm from "@/components/admin/placeholder-form";
 import ReleaseForm from "@/components/admin/release-form";
 import { KIND_LABELS } from "@/lib/admin-form-config";
 import {
@@ -77,6 +78,10 @@ export default function NewRelease({ initialDate = "" }) {
           Choose the submission type.
         </p>
         <div className="admin-kind-picker">
+          <button type="button" onClick={() => setKind("placeholder")}>
+            <h3>Placeholder</h3>
+            <p>Hold a release date with just the artist, title and release type. The full submission fills it in later.</p>
+          </button>
           {Object.keys(KIND_LABELS).map((kindKey) => (
             <button key={kindKey} type="button" onClick={() => setKind(kindKey)}>
               <h3>{KIND_LABELS[kindKey]}</h3>
@@ -86,6 +91,10 @@ export default function NewRelease({ initialDate = "" }) {
         </div>
       </div>
     );
+  }
+
+  if (kind === "placeholder") {
+    return <PlaceholderForm initialDate={initialDate} backHref="/admin/releases?view=upcoming" />;
   }
 
   return (

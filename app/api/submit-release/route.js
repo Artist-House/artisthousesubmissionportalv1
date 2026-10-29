@@ -3,6 +3,8 @@ import {
   createPublishingSubmission,
   createReleaseSubmission,
   createVideoSubmission,
+  enhanceReleasePlaceholder,
+  findPlaceholderForSubmission,
   getReleaseSubmissionById,
   updatePublishingSubmission,
   updateReleaseSubmission,
@@ -143,19 +145,41 @@ export async function POST(request) {
     } else if (formKind === "video") {
       normalizedPayload = videoPayloadSchema.parse(rawPayload);
     } else {
-      normalizedPayload = {
-        ...releasePayloadSchema.parse(rawPayload),
-        dealTags: ["Distribution Only"],
-        distributor: normalizeDistributor("Fuga")
-      };
+      normalizedPayload = releasePayloadSchema.parse(rawPayload);
     }
 
     const isUpdate = Boolean(normalizedPayload.pageId);
-    const previousSubmission = isUpdate
-      ? (await getReleaseSubmissionById(normalizedPayload.pageId)).mapped
+    let placeholderId = "";
+
+    // A new release that the team already scheduled fills in that page rather
+    // than creating a duplicate. Lookup failures fall back to creating a page.
+    if (formKind === "release" && !isUpdate) {
+      try {
+        const match = await findPlaceholderForSubmission(normalizedPayload, session.email);
+        placeholderId = match?.candidate.id || "";
+
+        if (match) {
+          console.log(`Filling scheduled placeholder ${placeholderId} (matched by ${match.reason})`);
+        }
+      } catch (error) {
+        console.error("Placeholder lookup failed; creating a new release instead", error);
+      }
+    }
+
+    const targetPageId = isUpdate ? normalizedPayload.pageId : placeholderId;
+    const previousSubmission = targetPageId
+      ? (await getReleaseSubmissionById(targetPageId, { asRelease: formKind === "release" })).mapped
       : null;
     const previousValues = previousSubmission?.formValues || {};
     const previousAssets = previousSubmission?.existingAssets || {};
+
+    // The public form is the distribution intake, so brand-new releases default
+    // to Distribution Only via FUGA. Existing pages (edits and filled-in
+    // placeholders tagged Label / Management) keep the values staff set.
+    if (formKind === "release") {
+      normalizedPayload.dealTags = previousValues.dealTags?.length ? undefined : ["Distribution Only"];
+      normalizedPayload.distributor = previousValues.distributor ? undefined : normalizeDistributor("Fuga");
+    }
 
     let createdPage;
 
@@ -167,10 +191,12 @@ export async function POST(request) {
       createdPage = isUpdate
         ? await updateVideoSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session)
         : await createVideoSubmission(normalizedPayload, filePayload, session);
+    } else if (isUpdate) {
+      createdPage = await updateReleaseSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session);
+    } else if (placeholderId) {
+      createdPage = await enhanceReleasePlaceholder(placeholderId, normalizedPayload, filePayload, session);
     } else {
-      createdPage = isUpdate
-        ? await updateReleaseSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session)
-        : await createReleaseSubmission(normalizedPayload, filePayload, session);
+      createdPage = await createReleaseSubmission(normalizedPayload, filePayload, session);
     }
 
     if (rawPayload.submissionId && uploadedAssets.length) {
@@ -219,7 +245,7 @@ export async function POST(request) {
 
       if (!isUpdate || changes.length || uploadedFiles.length) {
         await sendSubmissionNotificationEmail({
-          action: isUpdate ? "update" : "create",
+          action: isUpdate ? "update" : placeholderId ? "enhance" : "create",
           submitterEmail: session.email || "",
           submitterName: session.name || "",
           title: normalizedPayload.title,
