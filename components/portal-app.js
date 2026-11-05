@@ -595,6 +595,10 @@ export default function PortalApp({ initialSession }) {
       auxErrors.mainArtists = "Main artist is required.";
     }
 
+    if (kind === "video" && !values.productVersions.length) {
+      auxErrors.productVersions = "Please select what applies to this release.";
+    }
+
     if (Object.keys(auxErrors).length) {
       setErrors(auxErrors);
       setStatus({
@@ -1707,7 +1711,7 @@ export default function PortalApp({ initialSession }) {
                       </div>
                       <div className="field field--full">
                         <label className="field-label" htmlFor="vidProductVersion">
-                          Please select what applies to this release
+                          Please select what applies to this release <span className="required-mark">*</span>
                         </label>
                         <select
                           id="vidProductVersion"
@@ -1727,6 +1731,7 @@ export default function PortalApp({ initialSession }) {
                             </option>
                           ))}
                         </select>
+                        {errors.productVersions ? <div className="field-help">{errors.productVersions}</div> : null}
                       </div>
                       <div className="field">
                         <label className="field-label" htmlFor="vidDistributor">
