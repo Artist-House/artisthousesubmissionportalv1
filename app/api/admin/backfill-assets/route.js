@@ -65,7 +65,7 @@ export async function POST(request) {
   }
 
   if (!isStorageConfigured()) {
-    return NextResponse.json({ error: "Supabase Storage is not configured." }, { status: 400 });
+    return NextResponse.json({ error: "File storage is not configured." }, { status: 400 });
   }
 
   const limit = Number(request.nextUrl.searchParams.get("limit") || 0);

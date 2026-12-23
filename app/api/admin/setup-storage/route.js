@@ -1,15 +1,9 @@
 import { NextResponse } from "next/server";
 import { readSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
-import {
-  detectMaxUploadBytes,
-  ensureStorageSchema,
-  getAssetStats,
-  isStorageConfigured
-} from "@/lib/storage";
+import { getAssetStats, isStorageConfigured } from "@/lib/storage";
 import { INTERNAL_EMAIL_DOMAIN } from "@/lib/release-config";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
 
 async function isAllowed(request) {
   const secret = process.env.SYNC_SECRET;
@@ -26,29 +20,14 @@ async function isAllowed(request) {
   );
 }
 
-export async function POST(request) {
+// The bucket and table are set up by the shared database's own migrations, so this only reports.
+export async function GET(request) {
   if (!(await isAllowed(request))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
   if (!isStorageConfigured()) {
-    return NextResponse.json({ error: "Supabase Storage is not configured." }, { status: 400 });
-  }
-
-  try {
-    const result = await ensureStorageSchema();
-
-    const maxUpload = request.nextUrl.searchParams.get("probe") === "1" ? await detectMaxUploadBytes() : null;
-
-    return NextResponse.json({ ok: true, ...result, maxUpload, stats: await getAssetStats() });
-  } catch (error) {
-    return NextResponse.json({ error: error?.message || "Setup failed." }, { status: 500 });
-  }
-}
-
-export async function GET(request) {
-  if (!(await isAllowed(request))) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    return NextResponse.json({ error: "File storage is not configured." }, { status: 400 });
   }
 
   try {
