@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
-import { createReleasePlaceholder } from "@/lib/notion";
-import { saveToSchedule } from "@/lib/release-schedule";
+import { getSubmissionStore } from "@/lib/submissions";
 import { placeholderPayloadSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -15,13 +14,13 @@ export async function POST(request) {
 
   try {
     const payload = placeholderPayloadSchema.parse(await request.json());
-    const { page, linkedArtist } = await createReleasePlaceholder(payload);
-    const saved = await saveToSchedule(page);
+    const store = await getSubmissionStore();
+    const { id, linkedArtist, saved } = await store.createPlaceholder(payload, session);
 
     return NextResponse.json({
       ok: true,
-      pageId: page.id,
-      id: page.id,
+      pageId: id,
+      id,
       linkedArtist,
       syncWarning: !saved
     });

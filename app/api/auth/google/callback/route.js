@@ -7,7 +7,7 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME
 } from "@/lib/session";
-import { isEmailAllowed } from "@/lib/notion";
+import { isAllowedUser } from "@/lib/allowlist";
 import { sendAccessRequestEmail } from "@/lib/email";
 import { INTERNAL_EMAIL_DOMAIN } from "@/lib/release-config";
 
@@ -65,8 +65,8 @@ export async function GET(request) {
 
   const profile = await userInfoResponse.json();
   const email = String(profile.email).trim().toLowerCase();
-  // Artist House team members always get in; everyone else goes through the Notion allowlist.
-  const authorized = email.endsWith(INTERNAL_EMAIL_DOMAIN) || (await isEmailAllowed(email));
+  // Artist House team members always get in; everyone else has to be on the allowlist.
+  const authorized = email.endsWith(INTERNAL_EMAIL_DOMAIN) || (await isAllowedUser(email));
   const sessionToken = await createSessionToken({
     email,
     name: profile.name || "",

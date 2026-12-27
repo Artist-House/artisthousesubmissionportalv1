@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
-import { listArtists } from "@/lib/notion";
+import { getSubmissionStore } from "@/lib/submissions";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,9 @@ export async function GET(request) {
   }
 
   try {
-    return NextResponse.json({ ok: true, artists: await listArtists() });
+    const store = await getSubmissionStore();
+
+    return NextResponse.json({ ok: true, artists: await store.listArtists() });
   } catch (error) {
     return NextResponse.json({ error: error?.message || "Could not load artists." }, { status: 500 });
   }

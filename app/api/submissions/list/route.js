@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { findReleaseSubmissionsByEmail } from "@/lib/notion";
 import { readSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
+import { getSubmissionStore } from "@/lib/submissions";
 
 export const runtime = "nodejs";
 
@@ -13,7 +13,8 @@ export async function GET(request) {
   }
 
   try {
-    const matches = await findReleaseSubmissionsByEmail(session.email);
+    const store = await getSubmissionStore();
+    const matches = await store.listByEmail(session.email);
 
     return NextResponse.json({
       ok: true,

@@ -19,7 +19,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
 
-    const result = await editAllowedUser(pageId, body.email);
+    const result = await editAllowedUser(pageId, body.email, session);
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
@@ -39,7 +39,7 @@ export async function DELETE(request, { params }) {
 
   try {
     const { pageId } = await params;
-    const result = await removeAllowedUser(pageId);
+    const result = await removeAllowedUser(pageId, session);
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

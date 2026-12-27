@@ -14,8 +14,7 @@ function formatDate(value) {
   });
 }
 
-// The portal access allowlist. Edits write to the Notion users DB (the source
-// of truth checked at sign-in) and mirror into the Supabase users table.
+// The portal access allowlist, checked at sign-in.
 export default function AllowedUsers() {
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,7 +51,7 @@ export default function AllowedUsers() {
 
   function reportResult(body, successMessage) {
     if (body.syncWarning) {
-      setNotice(`${successMessage} Notion updated; the Supabase mirror will need a re-sync.`);
+      setNotice(`${successMessage} A backup copy of the list didn't update: tell whoever looks after Beacon.`);
     } else {
       setNotice(successMessage);
     }
@@ -149,8 +148,8 @@ export default function AllowedUsers() {
         </span>
       </div>
       <p className="admin-count" style={{ margin: "4px 0 20px" }}>
-        Emails that can sign in to the submission portal. Changes update the Notion allowlist and
-        the Supabase mirror together.
+        Partners who can sign in to the submission portal. Everyone with an @artisthouse.world
+        address always can.
       </p>
 
       <form className="admin-allowlist__add" onSubmit={handleAdd}>

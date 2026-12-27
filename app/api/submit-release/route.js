@@ -1,15 +1,4 @@
 import { NextResponse } from "next/server";
-import {
-  createPublishingSubmission,
-  createReleaseSubmission,
-  createVideoSubmission,
-  enhanceReleasePlaceholder,
-  findPlaceholderForSubmission,
-  getReleaseSubmissionById,
-  updatePublishingSubmission,
-  updateReleaseSubmission,
-  updateVideoSubmission
-} from "@/lib/notion";
 import { readSessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
 import { publishingPayloadSchema, releasePayloadSchema, videoPayloadSchema } from "@/lib/validation";
 import {
@@ -21,14 +10,16 @@ import {
   getMissingFieldsForMatch
 } from "@/lib/release-fields";
 import { sendSubmissionNotificationEmail } from "@/lib/email";
-import { saveToSchedule } from "@/lib/release-schedule";
 import {
   ASSET_KINDS,
   attachAssetsToPage,
+  buildStoragePath,
   downloadAsset,
   NOTION_ATTACH_MAX_BYTES,
-  recordAsset
+  recordAsset,
+  uploadBufferToStorage
 } from "@/lib/storage";
+import { getSubmissionStore } from "@/lib/submissions";
 import { INTERNAL_EMAIL_DOMAIN, normalizeDistributor } from "@/lib/release-config";
 
 export const runtime = "nodejs";
@@ -43,6 +34,9 @@ const ATTACH_SLOTS = {
   cover_art: { fileKey: "coverArtFile", urlField: "coverArtUrl" },
   thumbnail: { fileKey: "thumbnailFile", urlField: null }
 };
+
+// The publishing and video forms send their files along with the form itself.
+const FORM_FILES = { lyrics: "lyricsFile", cover_art: "coverArtFile", thumbnail: "thumbnailFile" };
 
 function isInternalEmail(email) {
   return String(email || "").trim().toLowerCase().endsWith(INTERNAL_EMAIL_DOMAIN);
@@ -88,7 +82,12 @@ export async function POST(request) {
     // payload only carries their references. Record them first so each gets an
     // id, then hand Notion a durable permalink instead of an expiring URL.
     const uploadedAssets = Array.isArray(rawPayload.assets) ? rawPayload.assets : [];
+    const submissionId = rawPayload.submissionId || crypto.randomUUID();
     const assetLinks = {};
+    const store = await getSubmissionStore();
+    const permalinkOf = (asset) => `${request.nextUrl.origin}/api/assets/${asset.asset_id}/download`;
+    // Where files aren't attached to a page: { name, url } per kind.
+    const uploads = {};
 
     for (const asset of uploadedAssets) {
       if (!ASSET_KINDS[asset?.kind] || !asset?.storagePath) {
@@ -96,7 +95,7 @@ export async function POST(request) {
       }
 
       const recorded = await recordAsset({
-        submissionId: rawPayload.submissionId,
+        submissionId,
         kind: asset.kind,
         storagePath: asset.storagePath,
         fileName: asset.fileName || "file",
@@ -105,11 +104,16 @@ export async function POST(request) {
         uploadedBy: session.email || ""
       });
 
-      const permalink = `${request.nextUrl.origin}/api/assets/${recorded.asset_id}/download`;
+      const permalink = permalinkOf(recorded);
       const { notionUrlField, notionAttach } = ASSET_KINDS[asset.kind];
 
       if (notionUrlField) {
         assetLinks[notionUrlField] = permalink;
+        continue;
+      }
+
+      if (!store.attachesFiles) {
+        uploads[asset.kind] = { name: recorded.file_name, url: permalink };
         continue;
       }
 
@@ -148,14 +152,15 @@ export async function POST(request) {
       normalizedPayload = releasePayloadSchema.parse(rawPayload);
     }
 
+    const kind = formKind === "release" ? "audio" : formKind;
     const isUpdate = Boolean(normalizedPayload.pageId);
     let placeholderId = "";
 
     // A new release that the team already scheduled fills in that page rather
-    // than creating a duplicate. Lookup failures fall back to creating a page.
+    // than creating a duplicate. Lookup failures fall back to a new one.
     if (formKind === "release" && !isUpdate) {
       try {
-        const match = await findPlaceholderForSubmission(normalizedPayload, session.email);
+        const match = await store.findPlaceholder(normalizedPayload, session.email);
         placeholderId = match?.candidate.id || "";
 
         if (match) {
@@ -167,9 +172,7 @@ export async function POST(request) {
     }
 
     const targetPageId = isUpdate ? normalizedPayload.pageId : placeholderId;
-    const previousSubmission = targetPageId
-      ? (await getReleaseSubmissionById(targetPageId, { asRelease: formKind === "release" })).mapped
-      : null;
+    const previousSubmission = targetPageId ? await store.get(targetPageId, kind) : null;
     const previousValues = previousSubmission?.formValues || {};
     const previousAssets = previousSubmission?.existingAssets || {};
 
@@ -181,33 +184,47 @@ export async function POST(request) {
       normalizedPayload.distributor = previousValues.distributor ? undefined : normalizeDistributor("Fuga");
     }
 
-    let createdPage;
+    if (!store.attachesFiles) {
+      for (const [fileKind, field] of Object.entries(FORM_FILES)) {
+        const file = filePayload[field];
 
-    if (formKind === "publishing") {
-      createdPage = isUpdate
-        ? await updatePublishingSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session)
-        : await createPublishingSubmission(normalizedPayload, filePayload, session);
-    } else if (formKind === "video") {
-      createdPage = isUpdate
-        ? await updateVideoSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session)
-        : await createVideoSubmission(normalizedPayload, filePayload, session);
-    } else if (isUpdate) {
-      createdPage = await updateReleaseSubmission(normalizedPayload.pageId, normalizedPayload, filePayload, session);
-    } else if (placeholderId) {
-      createdPage = await enhanceReleasePlaceholder(placeholderId, normalizedPayload, filePayload, session);
-    } else {
-      createdPage = await createReleaseSubmission(normalizedPayload, filePayload, session);
-    }
+        if (file?.size) {
+          const storagePath = buildStoragePath(submissionId, fileKind, file.name);
 
-    if (rawPayload.submissionId && uploadedAssets.length) {
-      try {
-        await attachAssetsToPage(rawPayload.submissionId, createdPage.id);
-      } catch (error) {
-        console.error("Could not link assets to page", createdPage.id, error);
+          await uploadBufferToStorage(storagePath, await file.arrayBuffer(), file.type);
+
+          const recorded = await recordAsset({
+            submissionId,
+            kind: fileKind,
+            storagePath,
+            fileName: file.name,
+            mimeType: file.type,
+            sizeBytes: file.size,
+            uploadedBy: session.email || ""
+          });
+
+          uploads[fileKind] = { name: file.name, url: permalinkOf(recorded) };
+        }
       }
     }
 
-    await saveToSchedule(createdPage);
+    const releaseId = await store.save({
+      kind,
+      id: isUpdate ? targetPageId : "",
+      placeholderId,
+      payload: normalizedPayload,
+      files: filePayload,
+      uploads,
+      session
+    });
+
+    if (uploadedAssets.length || Object.keys(uploads).length) {
+      try {
+        await attachAssetsToPage(submissionId, releaseId);
+      } catch (error) {
+        console.error("Could not link assets to release", releaseId, error);
+      }
+    }
 
     try {
       let changes =
@@ -225,11 +242,12 @@ export async function POST(request) {
           .map((change) => (change.label === "Notes" ? { ...change, before: "" } : change));
       }
 
-      const uploadedFiles = [
-        filePayload.lyricsFile?.name,
-        filePayload.coverArtFile?.name,
-        filePayload.thumbnailFile?.name
-      ].filter(Boolean);
+      const added = {
+        lyrics: filePayload.lyricsFile?.name || uploads.lyrics?.name,
+        coverArt: filePayload.coverArtFile?.name || uploads.cover_art?.name,
+        thumbnail: filePayload.thumbnailFile?.name || uploads.thumbnail?.name
+      };
+      const uploadedFiles = Object.values(added).filter(Boolean);
 
       const missingFields =
         formKind === "release"
@@ -237,17 +255,17 @@ export async function POST(request) {
               releaseType: normalizedPayload.releaseType,
               formValues: normalizedPayload,
               existingAssets: {
-                lyrics: Boolean(filePayload.lyricsFile) || Boolean(previousAssets.lyrics),
-                coverArt: Boolean(filePayload.coverArtFile) || Boolean(previousAssets.coverArt)
+                lyrics: Boolean(added.lyrics || previousAssets.lyrics),
+                coverArt: Boolean(added.coverArt || previousAssets.coverArt)
               }
             })
           : getMissingFieldsForMatch({
               kind: formKind,
               formValues: normalizedPayload,
               existingAssets: {
-                lyrics: Boolean(filePayload.lyricsFile) || Boolean(previousAssets.lyrics),
-                coverArt: Boolean(filePayload.coverArtFile) || Boolean(previousAssets.coverArt),
-                thumbnail: Boolean(filePayload.thumbnailFile) || Boolean(previousAssets.thumbnail)
+                lyrics: Boolean(added.lyrics || previousAssets.lyrics),
+                coverArt: Boolean(added.coverArt || previousAssets.coverArt),
+                thumbnail: Boolean(added.thumbnail || previousAssets.thumbnail)
               }
             });
 
@@ -270,7 +288,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       ok: true,
-      pageId: createdPage.id
+      pageId: releaseId
     });
   } catch (error) {
     const message =

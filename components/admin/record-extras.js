@@ -6,7 +6,7 @@ import { getViewProperty, VIEW_PROPERTIES } from "@/lib/admin-properties";
 // Extra per-record editing below the detail form:
 // - Asset checklist: the ✓ checkboxes for this submission type, clickable.
 // - Custom fields: values for portal-added fields (dynamic schema).
-// Every change writes the single Notion property, then the release schedule.
+// Every change saves that one field.
 
 const CHECKLISTS_BY_KIND = {
   audio: [

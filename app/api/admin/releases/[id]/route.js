@@ -45,13 +45,6 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "Release not found." }, { status: 404 });
     }
 
-    if (!row.legacy_notion_page_id) {
-      return NextResponse.json(
-        { error: "This record has no linked Notion page, so it can't be edited here yet." },
-        { status: 409 }
-      );
-    }
-
     const { changes } = await request.json();
 
     // Pages opened before this version sent the whole form, which overwrote
@@ -69,7 +62,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ ok: true, id: row.id });
     }
 
-    return NextResponse.json({ ...(await updateRelease(row, parsed)), id: row.id });
+    return NextResponse.json({ ...(await updateRelease(row, parsed, session)), id: row.id });
   } catch (error) {
     const message =
       error?.issues?.[0]?.message || error?.message || "Could not update the release.";

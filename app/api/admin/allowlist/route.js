@@ -35,7 +35,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
 
-    const result = await addAllowedUser(body.email);
+    const result = await addAllowedUser(body.email, session);
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

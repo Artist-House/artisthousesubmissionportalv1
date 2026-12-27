@@ -5,7 +5,7 @@ import { updateColumns } from "@/lib/releases";
 
 export const runtime = "nodejs";
 
-// Sets one property on one release — Notion first, then the release schedule.
+// Sets one field on one release.
 export async function PATCH(request, { params }) {
   const session = await readAdminSessionFromRequest(request);
 
@@ -21,16 +21,9 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "Release not found." }, { status: 404 });
     }
 
-    if (!row.legacy_notion_page_id) {
-      return NextResponse.json(
-        { error: "This record has no linked Notion page." },
-        { status: 409 }
-      );
-    }
-
     const body = await request.json();
 
-    return NextResponse.json(await updateColumns(row, { [body?.column]: body?.value }));
+    return NextResponse.json(await updateColumns(row, { [body?.column]: body?.value }, session));
   } catch (error) {
     return NextResponse.json(
       { error: error?.message || "Could not update the field." },
