@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { releaseHref } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { getViewProperty } from "@/lib/admin-properties";
-import { buildFormValues } from "@/lib/admin-form-config";
+import { SCHEDULE_CATCHING_UP, saveChanges } from "@/components/admin/save-changes";
+import { hasField } from "@/lib/admin-form-config";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -112,32 +113,22 @@ export default function ViewCalendar({ config, mini = false }) {
     const row = rows.find((candidate) => candidate.id === rowId);
     const payloadKey = DRAGGABLE_DATES[dateKey];
 
-    if (!row || !payloadKey) {
+    if (!row || !payloadKey || row[dateKey] === day) {
       return;
     }
 
-    const payload = buildFormValues(row);
+    setDragError("");
 
-    if (!(payloadKey in payload)) {
+    if (!hasField(row.kind, payloadKey)) {
       setDragError("This date property isn't editable for that submission type.");
       return;
     }
 
-    payload[payloadKey] = day;
-
     try {
-      const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.id)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload })
-        }
-      );
-      const body = await response.json();
+      const { syncWarning } = await saveChanges(row.id, { [payloadKey]: day });
 
-      if (!response.ok) {
-        throw new Error(body?.error || "Could not move the record.");
+      if (syncWarning) {
+        setDragError(SCHEDULE_CATCHING_UP);
       }
 
       reload();

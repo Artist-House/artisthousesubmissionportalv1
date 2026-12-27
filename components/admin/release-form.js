@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FIELDS_BY_KIND, getAdminFormErrors, KIND_LABELS } from "@/lib/admin-form-config";
+import { SCHEDULE_CATCHING_UP } from "@/components/admin/save-changes";
+import {
+  changedValues,
+  FIELDS_BY_KIND,
+  getAdminFormErrors,
+  KIND_LABELS
+} from "@/lib/admin-form-config";
 
 function FieldInput({ field, value, onChange }) {
   if (field.input === "textarea") {
@@ -21,6 +27,7 @@ function FieldInput({ field, value, onChange }) {
         onChange={(event) => onChange(field.key, event.target.value)}
       >
         <option value="">—</option>
+        {value && !field.options.includes(value) ? <option value={value}>{value}</option> : null}
         {field.options.map((option) => (
           <option key={option} value={option}>
             {field.optionLabels?.[option] || option}
@@ -88,8 +95,10 @@ function FieldInput({ field, value, onChange }) {
   );
 }
 
-export default function ReleaseForm({ kind, initialValues, onSubmit, backHref }) {
+// `editing` an existing release sends onSubmit only the fields that changed.
+export default function ReleaseForm({ kind, initialValues, onSubmit, backHref, editing = false }) {
   const [values, setValues] = useState(initialValues);
+  const [saved, setSaved] = useState(initialValues);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -122,7 +131,7 @@ export default function ReleaseForm({ kind, initialValues, onSubmit, backHref })
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const errors = getAdminFormErrors(kind, values);
+    const errors = getAdminFormErrors(kind, values, editing ? saved : null);
 
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
@@ -132,20 +141,26 @@ export default function ReleaseForm({ kind, initialValues, onSubmit, backHref })
     }
 
     setFieldErrors({});
+
+    const submitted = editing ? changedValues(kind, saved, values) : values;
+
+    if (!Object.keys(submitted).length) {
+      setStatus("success");
+      setMessage("Nothing has changed since the last save.");
+      return;
+    }
+
     setStatus("saving");
     setMessage("");
 
     try {
-      const result = await onSubmit(values);
+      const result = await onSubmit(submitted);
 
-      if (result?.notionSkipped) {
+      setSaved((previous) => ({ ...previous, ...submitted }));
+
+      if (result?.syncWarning) {
         setStatus("warning");
-        setMessage(
-          "Saved to the release database. Notion sync for this submission type is pending setup."
-        );
-      } else if (result?.syncWarning) {
-        setStatus("warning");
-        setMessage("Saved to Notion, but the release database sync failed — it will need a re-sync.");
+        setMessage(SCHEDULE_CATCHING_UP);
       } else {
         setStatus("success");
         setMessage("Saved.");

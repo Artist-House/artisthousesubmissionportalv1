@@ -210,12 +210,20 @@ export async function POST(request) {
     await saveToSchedule(createdPage);
 
     try {
-      const changes =
+      let changes =
         formKind === "publishing"
           ? diffPublishingValues(previousValues, normalizedPayload)
           : formKind === "video"
             ? diffVideoValues(previousValues, normalizedPayload)
             : diffReleaseValues(previousValues, normalizedPayload);
+
+      // A placeholder keeps what the team had wherever the form was left blank,
+      // and its notes are added to, not replaced.
+      if (placeholderId) {
+        changes = changes
+          .filter((change) => change.after)
+          .map((change) => (change.label === "Notes" ? { ...change, before: "" } : change));
+      }
 
       const uploadedFiles = [
         filePayload.lyricsFile?.name,

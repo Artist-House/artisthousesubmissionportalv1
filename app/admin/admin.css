@@ -849,6 +849,7 @@ th:hover .admin-th-resize {
 }
 
 .admin-table__editable input,
+.admin-table__editable textarea,
 .admin-table__editable select {
   width: 100%;
   border: 1px solid var(--accent-red);

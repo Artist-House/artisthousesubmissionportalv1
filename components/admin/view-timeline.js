@@ -5,7 +5,8 @@ import Link from "next/link";
 import { releaseHref, statusBadgeClass } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { getViewProperty } from "@/lib/admin-properties";
-import { buildFormValues } from "@/lib/admin-form-config";
+import { SCHEDULE_CATCHING_UP, saveChanges } from "@/components/admin/save-changes";
+import { hasField } from "@/lib/admin-form-config";
 
 const PX_PER_DAY = { day: 48, week: 18, month: 5, quarter: 2, year: 0.75 };
 
@@ -114,29 +115,20 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
       }
 
       const { row, date } = item;
-      const payload = buildFormValues(row);
       const payloadKey = DRAGGABLE_DATES[dateKey];
 
-      if (!(payloadKey in payload)) {
+      if (!hasField(row.kind, payloadKey)) {
         setDragError("This date property isn't editable for that submission type.");
         return;
       }
 
-      payload[payloadKey] = addDays(date, deltaDays);
-
       try {
-        const response = await fetch(
-          `/api/admin/releases/${encodeURIComponent(row.id)}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ payload })
-          }
-        );
-        const body = await response.json();
+        const { syncWarning } = await saveChanges(row.id, {
+          [payloadKey]: addDays(date, deltaDays)
+        });
 
-        if (!response.ok) {
-          throw new Error(body?.error || "Could not move the record.");
+        if (syncWarning) {
+          setDragError(SCHEDULE_CATCHING_UP);
         }
 
         reload();

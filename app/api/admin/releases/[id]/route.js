@@ -1,34 +1,10 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { getRelease } from "@/lib/release-schedule";
-import { saveRelease } from "@/lib/releases";
-import {
-  adminAudioPayloadSchema,
-  adminPublishingPayloadSchema,
-  adminVideoPayloadSchema
-} from "@/lib/validation";
+import { updateRelease } from "@/lib/releases";
+import { parseAdminChanges } from "@/lib/validation";
 
 export const runtime = "nodejs";
-
-const SCHEMAS_BY_KIND = {
-  audio: adminAudioPayloadSchema,
-  video: adminVideoPayloadSchema,
-  publishing: adminPublishingPayloadSchema
-};
-
-function extractWorkflow(payload) {
-  const workflow = {};
-
-  if (payload.status) {
-    workflow.status = payload.status;
-  }
-
-  if (payload.productVersion) {
-    workflow.productVersion = payload.productVersion;
-  }
-
-  return Object.keys(workflow).length ? workflow : null;
-}
 
 export async function GET(request, { params }) {
   const session = await readAdminSessionFromRequest(request);
@@ -76,19 +52,24 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const body = await request.json();
-    const kind = row.kind;
-    const payload = SCHEMAS_BY_KIND[kind].parse(body?.payload || {});
+    const { changes } = await request.json();
 
-    const result = await saveRelease({
-      kind,
-      payload,
-      session,
-      notionPageId: row.legacy_notion_page_id,
-      workflow: extractWorkflow(payload)
-    });
+    // Pages opened before this version sent the whole form, which overwrote
+    // fields nobody had touched.
+    if (!changes) {
+      return NextResponse.json(
+        { error: "Beacon has been updated. Reload this page, then make your change again." },
+        { status: 409 }
+      );
+    }
 
-    return NextResponse.json({ ...result, id: row.id });
+    const parsed = parseAdminChanges(row.kind, changes);
+
+    if (!Object.keys(parsed).length) {
+      return NextResponse.json({ ok: true, id: row.id });
+    }
+
+    return NextResponse.json({ ...(await updateRelease(row, parsed)), id: row.id });
   } catch (error) {
     const message =
       error?.issues?.[0]?.message || error?.message || "Could not update the release.";

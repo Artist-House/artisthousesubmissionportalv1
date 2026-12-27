@@ -6,6 +6,7 @@ import CellValue, { releaseHref } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { INLINE_EDITABLE } from "@/lib/admin-properties";
 import { useProperties } from "@/components/admin/properties-context";
+import { SCHEDULE_CATCHING_UP, saveChanges } from "@/components/admin/save-changes";
 import { buildFormValues } from "@/lib/admin-form-config";
 
 function groupLabel(row, property) {
@@ -34,6 +35,7 @@ export default function ViewTable({ config, updateConfig }) {
   const [editValue, setEditValue] = useState("");
   const [editError, setEditError] = useState("");
   const resizeRef = useRef(null);
+  const editDoneRef = useRef(false);
 
   const columns = useMemo(
     () =>
@@ -119,33 +121,33 @@ export default function ViewTable({ config, updateConfig }) {
       return;
     }
 
-    const formValues = buildFormValues(row);
-
+    editDoneRef.current = false;
     setEditError("");
     setEditing({ rowId: row.id, column: column.key });
-    setEditValue(formValues[editable.payloadKey] || "");
+    setEditValue(buildFormValues(row)[editable.payloadKey]);
   }
 
   async function commitEdit(row, column) {
-    const editable = INLINE_EDITABLE[column.key];
-    const payload = buildFormValues(row);
+    const { payloadKey } = INLINE_EDITABLE[column.key];
 
-    payload[editable.payloadKey] = editValue;
+    // Closing the box makes it lose focus, which lands here again.
+    if (editDoneRef.current) {
+      return;
+    }
+
+    editDoneRef.current = true;
     setEditing(null);
 
-    try {
-      const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.id)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload })
-        }
-      );
-      const body = await response.json();
+    // Clicking into a cell and out again isn't an edit.
+    if (editValue === buildFormValues(row)[payloadKey]) {
+      return;
+    }
 
-      if (!response.ok) {
-        throw new Error(body?.error || "Could not save the change.");
+    try {
+      const { syncWarning } = await saveChanges(row.id, { [payloadKey]: editValue });
+
+      if (syncWarning) {
+        setEditError(SCHEDULE_CATCHING_UP);
       }
 
       reload();
@@ -200,19 +202,25 @@ export default function ViewTable({ config, updateConfig }) {
       );
     }
 
+    const multiline = editable.input === "textarea";
+    const Input = multiline ? "textarea" : "input";
+
     return (
-      <input
+      <Input
         autoFocus
-        type={editable.input === "date" ? "date" : "text"}
+        type={multiline ? undefined : editable.input}
+        rows={multiline ? 4 : undefined}
         value={editValue}
         onChange={(event) => setEditValue(event.target.value)}
         onBlur={() => commitEdit(row, column)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          // In notes, Enter starts a new line; clicking away saves.
+          if (event.key === "Enter" && !multiline) {
             commitEdit(row, column);
           }
 
           if (event.key === "Escape") {
+            editDoneRef.current = true;
             setEditing(null);
           }
         }}

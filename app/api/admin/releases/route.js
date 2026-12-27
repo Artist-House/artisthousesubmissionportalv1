@@ -2,20 +2,10 @@ import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { getAdminView, ADMIN_VIEWS, DEFAULT_ADMIN_VIEW } from "@/lib/admin-views";
 import { listReleases } from "@/lib/release-schedule";
-import { saveRelease } from "@/lib/releases";
-import {
-  adminAudioPayloadSchema,
-  adminPublishingPayloadSchema,
-  adminVideoPayloadSchema
-} from "@/lib/validation";
+import { createRelease } from "@/lib/releases";
+import { ADMIN_SCHEMAS } from "@/lib/validation";
 
 export const runtime = "nodejs";
-
-const SCHEMAS_BY_KIND = {
-  audio: adminAudioPayloadSchema,
-  video: adminVideoPayloadSchema,
-  publishing: adminPublishingPayloadSchema
-};
 
 function extractWorkflow(payload) {
   const workflow = {};
@@ -76,14 +66,14 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const kind = Object.hasOwn(SCHEMAS_BY_KIND, body?.kind) ? body.kind : null;
+    const kind = Object.hasOwn(ADMIN_SCHEMAS, body?.kind) ? body.kind : null;
 
     if (!kind) {
       return NextResponse.json({ error: "Unknown submission kind." }, { status: 400 });
     }
 
-    const payload = SCHEMAS_BY_KIND[kind].parse(body?.payload || {});
-    const result = await saveRelease({
+    const payload = ADMIN_SCHEMAS[kind].parse(body?.payload || {});
+    const result = await createRelease({
       kind,
       payload,
       session,
