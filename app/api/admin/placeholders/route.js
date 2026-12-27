@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { createReleasePlaceholder } from "@/lib/notion";
-import { syncNotionPageSafely } from "@/lib/supabase";
+import { saveToSchedule } from "@/lib/release-schedule";
 import { placeholderPayloadSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -16,14 +16,14 @@ export async function POST(request) {
   try {
     const payload = placeholderPayloadSchema.parse(await request.json());
     const { page, linkedArtist } = await createReleasePlaceholder(payload);
-    const synced = await syncNotionPageSafely(page);
+    const saved = await saveToSchedule(page);
 
     return NextResponse.json({
       ok: true,
       pageId: page.id,
-      id: `notion:${page.id}`,
+      id: page.id,
       linkedArtist,
-      syncWarning: !synced
+      syncWarning: !saved
     });
   } catch (error) {
     const message = error?.issues?.[0]?.message || error?.message || "Could not create the placeholder.";

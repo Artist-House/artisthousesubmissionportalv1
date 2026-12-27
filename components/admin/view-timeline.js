@@ -5,8 +5,7 @@ import Link from "next/link";
 import { releaseHref, statusBadgeClass } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { getViewProperty } from "@/lib/admin-properties";
-import { buildFormValuesFromUnifiedRow } from "@/lib/admin-form-config";
-import { deriveKindFromRow } from "@/lib/unified-mapping";
+import { buildFormValues } from "@/lib/admin-form-config";
 
 const PX_PER_DAY = { day: 48, week: 18, month: 5, quarter: 2, year: 0.75 };
 
@@ -18,14 +17,8 @@ const DRAGGABLE_DATES = {
   recording_date: "recordingDate",
   socials_release_date: "socialReleaseDate",
   creation_date: "creationDate",
-  premiere_page_release_date: "premiereDate"
+  premiere_date: "premiereDate"
 };
-
-function dateStart(row, key) {
-  const value = row?.[key];
-
-  return String(value?.start || value?.date?.start || "").slice(0, 10);
-}
 
 function daysBetween(a, b) {
   return Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
@@ -59,7 +52,7 @@ function buildTicks(rangeStart, totalDays, scale) {
 }
 
 export default function ViewTimeline({ config, updateConfig, mini = false }) {
-  const { rows, isLoading, error, reload } = useViewRows(config, { pageSize: 500 });
+  const { rows, isLoading, error, reload } = useViewRows(config, { pageSize: 1000 });
   const [dragError, setDragError] = useState("");
   const dragRef = useRef(null);
 
@@ -72,8 +65,8 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
   const dated = useMemo(
     () =>
       rows
-        .map((row) => ({ row, date: dateStart(row, dateKey) }))
-        .filter((item) => /^\d{4}-\d{2}-\d{2}/.test(item.date)),
+        .map((row) => ({ row, date: row[dateKey] }))
+        .filter((item) => item.date),
     [rows, dateKey]
   );
 
@@ -121,8 +114,7 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
       }
 
       const { row, date } = item;
-      const kind = deriveKindFromRow(row);
-      const payload = buildFormValuesFromUnifiedRow(row, kind);
+      const payload = buildFormValues(row);
       const payloadKey = DRAGGABLE_DATES[dateKey];
 
       if (!(payloadKey in payload)) {
@@ -134,7 +126,7 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
 
       try {
         const response = await fetch(
-          `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}`,
+          `/api/admin/releases/${encodeURIComponent(row.id)}`,
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -197,11 +189,11 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
               const row = item.row;
 
               return (
-                <div key={row.unified_record_id} className="admin-timeline__lane">
+                <div key={row.id} className="admin-timeline__lane">
                   {showTable ? (
                     <span className="admin-timeline__label">
                       <Link href={releaseHref(row)} className="admin-table__link">
-                        {row.release_title || "Untitled"}
+                        {row.title || "Untitled"}
                       </Link>
                       {row.status ? (
                         <span className={statusBadgeClass(row.status)}>{row.status}</span>
@@ -211,10 +203,10 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
                   <span
                     className="admin-timeline__bar"
                     style={{ left: labelOffset + offset * pxPerDay, width: Math.max(pxPerDay, 10) }}
-                    title={`${row.release_title || "Untitled"} — ${item.date}`}
+                    title={`${row.title || "Untitled"} — ${item.date}`}
                     onMouseDown={(event) => startDrag(event, item)}
                   >
-                    {!showTable ? row.release_title || "Untitled" : ""}
+                    {!showTable ? row.title || "Untitled" : ""}
                   </span>
                 </div>
               );

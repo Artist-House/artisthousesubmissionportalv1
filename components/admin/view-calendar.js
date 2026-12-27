@@ -5,8 +5,7 @@ import { useMemo, useState } from "react";
 import { releaseHref } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { getViewProperty } from "@/lib/admin-properties";
-import { buildFormValuesFromUnifiedRow } from "@/lib/admin-form-config";
-import { deriveKindFromRow } from "@/lib/unified-mapping";
+import { buildFormValues } from "@/lib/admin-form-config";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -16,7 +15,7 @@ const DRAGGABLE_DATES = {
   recording_date: "recordingDate",
   socials_release_date: "socialReleaseDate",
   creation_date: "creationDate",
-  premiere_page_release_date: "premiereDate"
+  premiere_date: "premiereDate"
 };
 
 function currentMonthKey() {
@@ -48,10 +47,6 @@ function cardValue(row, key) {
     return value.join(", ");
   }
 
-  if (value && typeof value === "object") {
-    return value.start || value.date?.start || value.string || "";
-  }
-
   if (typeof value === "boolean") {
     return value ? "✓" : "";
   }
@@ -70,14 +65,13 @@ export default function ViewCalendar({ config, mini = false }) {
     monthProperty: dateKey
   });
 
-  const cardProperties = (config.cardProperties || []).filter((key) => key !== "release_title");
+  const cardProperties = (config.cardProperties || []).filter((key) => key !== "title");
 
   const releasesByDay = useMemo(() => {
     const map = new Map();
 
     for (const row of rows) {
-      const value = row[dateKey];
-      const day = String(value?.start || value?.date?.start || "").slice(0, 10);
+      const day = row[dateKey];
 
       if (!day) {
         continue;
@@ -115,15 +109,14 @@ export default function ViewCalendar({ config, mini = false }) {
   }, [month]);
 
   async function moveRecord(rowId, day) {
-    const row = rows.find((candidate) => candidate.unified_record_id === rowId);
+    const row = rows.find((candidate) => candidate.id === rowId);
     const payloadKey = DRAGGABLE_DATES[dateKey];
 
     if (!row || !payloadKey) {
       return;
     }
 
-    const kind = deriveKindFromRow(row);
-    const payload = buildFormValuesFromUnifiedRow(row, kind);
+    const payload = buildFormValues(row);
 
     if (!(payloadKey in payload)) {
       setDragError("This date property isn't editable for that submission type.");
@@ -134,7 +127,7 @@ export default function ViewCalendar({ config, mini = false }) {
 
     try {
       const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}`,
+        `/api/admin/releases/${encodeURIComponent(row.id)}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -237,16 +230,16 @@ export default function ViewCalendar({ config, mini = false }) {
                 </span>
                 {dayReleases.map((row) => (
                   <Link
-                    key={row.unified_record_id}
+                    key={row.id}
                     href={releaseHref(row)}
                     className="admin-calendar__pill"
                     draggable={!mini && Boolean(DRAGGABLE_DATES[dateKey])}
                     onDragStart={(event) =>
-                      event.dataTransfer.setData("text/rowid", row.unified_record_id)
+                      event.dataTransfer.setData("text/rowid", row.id)
                     }
-                    title={`${row.release_title || "Untitled"} — ${row.display_artist || ""}`}
+                    title={`${row.title || "Untitled"} — ${row.display_artist || ""}`}
                   >
-                    <span>{row.release_title || "Untitled"}</span>
+                    <span>{row.title || "Untitled"}</span>
                     {cardProperties.map((key) => {
                       const value = cardValue(row, key);
 

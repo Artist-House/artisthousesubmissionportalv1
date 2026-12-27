@@ -89,7 +89,7 @@ export default function AdminCalendar({ initialMonth }) {
     const map = new Map();
 
     for (const row of rows) {
-      const day = String(row.release_date?.start || "").slice(0, 10);
+      const day = row.release_date;
 
       if (!day) {
         continue;
@@ -177,12 +177,12 @@ export default function AdminCalendar({ initialMonth }) {
                 <span className="admin-calendar__date">{Number(dayKey.slice(-2))}</span>
                 {dayReleases.map((row) => (
                   <Link
-                    key={row.unified_record_id}
-                    href={`/admin/releases/${encodeURIComponent(row.unified_record_id)}`}
+                    key={row.id}
+                    href={`/admin/releases/${encodeURIComponent(row.id)}`}
                     className="admin-calendar__pill"
-                    title={`${row.release_title || "Untitled"} — ${row.display_artist || ""}`}
+                    title={`${row.title || "Untitled"} — ${row.display_artist || ""}`}
                   >
-                    {row.release_title || "Untitled"}
+                    {row.title || "Untitled"}
                   </Link>
                 ))}
               </div>

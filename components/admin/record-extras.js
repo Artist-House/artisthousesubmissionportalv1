@@ -6,34 +6,29 @@ import { getViewProperty, VIEW_PROPERTIES } from "@/lib/admin-properties";
 // Extra per-record editing below the detail form:
 // - Asset checklist: the ✓ checkboxes for this submission type, clickable.
 // - Custom fields: values for portal-added fields (dynamic schema).
-// Every change writes the single Notion property, then mirrors to Supabase.
+// Every change writes the single Notion property, then the release schedule.
 
 const CHECKLISTS_BY_KIND = {
   audio: [
-    "cover_art",
-    "lyrics",
-    "master_audio_file",
-    "dolby_atmos_mixs",
-    "apple_motion_art_2",
-    "product_label_copy",
+    "has_cover_art",
+    "has_lyrics",
+    "has_master_audio",
+    "has_dolby_atmos",
+    "has_motion_art",
+    "has_label_copy",
     "ar_admin_clearance"
   ],
-  video: ["music_video_file", "thumbnail", "video_description", "keywords_2"],
+  video: ["has_video_file", "has_thumbnail", "has_video_description", "has_keywords"],
   publishing: [
     "curve",
     "disco",
     "mlc",
     "musicmark",
-    "ascap",
-    "bmi",
     "cmrra",
-    "socan",
     "prs",
     "kobalt",
     "spirit",
-    "regard",
     "spotify_pub",
-    "umpg",
     "music_reports",
     "music_admin"
   ]
@@ -75,7 +70,7 @@ export default function RecordExtras({ row, kind }) {
 
     try {
       const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}/property`,
+        `/api/admin/releases/${encodeURIComponent(row.id)}/property`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -109,10 +104,6 @@ export default function RecordExtras({ row, kind }) {
 
     if (Array.isArray(value)) {
       return value.join(", ");
-    }
-
-    if (value && typeof value === "object") {
-      return value.start || value.date?.start || value.string || "";
     }
 
     return value ?? "";

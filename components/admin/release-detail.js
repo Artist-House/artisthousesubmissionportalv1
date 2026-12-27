@@ -2,13 +2,13 @@
 
 import ReleaseForm from "@/components/admin/release-form";
 import RecordExtras from "@/components/admin/record-extras";
-import { buildFormValuesFromUnifiedRow } from "@/lib/admin-form-config";
+import { buildFormValues } from "@/lib/admin-form-config";
 
 export default function ReleaseDetail({ row, kind }) {
-  const initialValues = buildFormValuesFromUnifiedRow(row, kind);
+  const initialValues = buildFormValues(row);
 
   async function handleSubmit(values) {
-    const response = await fetch(`/api/admin/releases/${encodeURIComponent(row.unified_record_id)}`, {
+    const response = await fetch(`/api/admin/releases/${encodeURIComponent(row.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ payload: values })

@@ -1,27 +1,12 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { setNotionProperty } from "@/lib/notion";
-import { resolveFieldByColumn } from "@/lib/schema-fields";
-import { getRelease } from "@/lib/supabase-releases";
-import { syncNotionPageSafely } from "@/lib/supabase";
+import { getRelease, saveToSchedule } from "@/lib/release-schedule";
+import { loadFields } from "@/lib/schema-fields";
 
 export const runtime = "nodejs";
 
-// Notion property types that may be edited as a single value from Beacon.
-const EDITABLE_TYPES = new Set([
-  "checkbox",
-  "rich_text",
-  "date",
-  "select",
-  "status",
-  "multi_select",
-  "url",
-  "email",
-  "phone_number",
-  "number"
-]);
-
-// Sets one property on one release — Notion first, then the Supabase mirror.
+// Sets one property on one release — Notion first, then the release schedule.
 export async function PATCH(request, { params }) {
   const session = await readAdminSessionFromRequest(request);
 
@@ -37,7 +22,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "Release not found." }, { status: 404 });
     }
 
-    if (!row.notion_page_id) {
+    if (!row.legacy_notion_page_id) {
       return NextResponse.json(
         { error: "This record has no linked Notion page." },
         { status: 409 }
@@ -45,29 +30,21 @@ export async function PATCH(request, { params }) {
     }
 
     const body = await request.json();
-    const field = await resolveFieldByColumn(String(body?.column || ""));
+    const field = (await loadFields()).find((candidate) => candidate.column_name === body?.column);
 
-    if (!field) {
-      return NextResponse.json({ error: "Unknown field." }, { status: 400 });
-    }
-
-    if (!EDITABLE_TYPES.has(field.notionPropertyType)) {
-      return NextResponse.json(
-        { error: `${field.label} can't be edited directly.` },
-        { status: 400 }
-      );
+    if (!field?.editable || !field.notion_property_id) {
+      return NextResponse.json({ error: "This field can't be edited here." }, { status: 400 });
     }
 
     const page = await setNotionProperty(
-      row.notion_page_id,
-      field.notionPropertyName,
-      field.notionPropertyType,
+      row.legacy_notion_page_id,
+      field.notion_property_id,
       body?.value
     );
 
-    const synced = await syncNotionPageSafely(page);
+    const saved = await saveToSchedule(page);
 
-    return NextResponse.json({ ok: true, syncWarning: !synced });
+    return NextResponse.json({ ok: true, syncWarning: !saved });
   } catch (error) {
     return NextResponse.json(
       { error: error?.message || "Could not update the field." },

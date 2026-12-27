@@ -21,7 +21,7 @@ import {
   getMissingFieldsForMatch
 } from "@/lib/release-fields";
 import { sendSubmissionNotificationEmail } from "@/lib/email";
-import { syncNotionPageSafely } from "@/lib/supabase";
+import { saveToSchedule } from "@/lib/release-schedule";
 import {
   ASSET_KINDS,
   attachAssetsToPage,
@@ -207,7 +207,7 @@ export async function POST(request) {
       }
     }
 
-    await syncNotionPageSafely(createdPage);
+    await saveToSchedule(createdPage);
 
     try {
       const changes =

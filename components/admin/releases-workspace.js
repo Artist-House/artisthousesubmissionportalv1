@@ -6,8 +6,7 @@ import { ADMIN_VIEWS } from "@/lib/admin-views";
 import { VIEW_LAYOUTS } from "@/lib/admin-properties";
 import ReleasesTable from "@/components/admin/releases-table";
 import SavedView from "@/components/admin/saved-view";
-import AddFieldDialog from "@/components/admin/add-field-dialog";
-import { PropertiesProvider, useProperties } from "@/components/admin/properties-context";
+import { PropertiesProvider } from "@/components/admin/properties-context";
 
 const BUILTIN_ENTRIES = Object.entries(ADMIN_VIEWS).filter(([, definition]) => !definition.hidden);
 
@@ -35,8 +34,6 @@ function WorkspaceInner({ initialViews, initialActive }) {
   const [views, setViews] = useState(initialViews);
   const [active, setActive] = useState(initialActive);
   const [isCreating, setIsCreating] = useState(false);
-  const [isAddingField, setIsAddingField] = useState(false);
-  const { refresh: refreshProperties } = useProperties();
   const [createName, setCreateName] = useState("");
   const [createLayout, setCreateLayout] = useState("table");
   const [menuFor, setMenuFor] = useState(null);
@@ -241,21 +238,7 @@ function WorkspaceInner({ initialViews, initialActive }) {
         >
           + New View
         </button>
-        <button
-          type="button"
-          className="admin-view-tab admin-view-tab--new"
-          onClick={() => setIsAddingField(true)}
-        >
-          + Add Field
-        </button>
       </div>
-
-      {isAddingField ? (
-        <AddFieldDialog
-          onClose={() => setIsAddingField(false)}
-          onCreated={() => refreshProperties()}
-        />
-      ) : null}
 
       {isCreating ? (
         <form className="admin-create-view" onSubmit={handleCreate}>

@@ -87,7 +87,7 @@ export default function ReleasesTable({ viewKey, initialQuery = "" }) {
 
     try {
       const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}/property`,
+        `/api/admin/releases/${encodeURIComponent(row.id)}/property`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -140,7 +140,7 @@ export default function ReleasesTable({ viewKey, initialQuery = "" }) {
             </thead>
             <tbody>
               {data.rows.map((row) => (
-                <tr key={row.unified_record_id} onClick={() => router.push(releaseHref(row))}>
+                <tr key={row.id} onClick={() => router.push(releaseHref(row))}>
                   {columns.map((column) => {
                     const isCheckbox =
                       column.render === "check" &&

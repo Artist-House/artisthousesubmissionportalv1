@@ -41,7 +41,7 @@ function MiniTable({ config }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.unified_record_id}>
+            <tr key={row.id}>
               {columns.map((column) => (
                 <td key={column.key}>
                   <CellValue column={column} row={row} />

@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { getAdminView, ADMIN_VIEWS, DEFAULT_ADMIN_VIEW } from "@/lib/admin-views";
+import { listReleases } from "@/lib/release-schedule";
 import { saveRelease } from "@/lib/releases";
-import { listReleases } from "@/lib/supabase-releases";
-import { SUBMISSION_KINDS } from "@/lib/unified-mapping";
 import {
   adminAudioPayloadSchema,
   adminPublishingPayloadSchema,
@@ -23,10 +22,6 @@ function extractWorkflow(payload) {
 
   if (payload.status) {
     workflow.status = payload.status;
-  }
-
-  if (payload.nmdStatus) {
-    workflow.nmdStatus = payload.nmdStatus;
   }
 
   if (payload.productVersion) {
@@ -81,7 +76,7 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const kind = SUBMISSION_KINDS[body?.kind] || null;
+    const kind = Object.hasOwn(SCHEMAS_BY_KIND, body?.kind) ? body.kind : null;
 
     if (!kind) {
       return NextResponse.json({ error: "Unknown submission kind." }, { status: 400 });
@@ -95,7 +90,7 @@ export async function POST(request) {
       workflow: extractWorkflow(payload)
     });
 
-    return NextResponse.json({ ...result, id: `notion:${result.pageId}` });
+    return NextResponse.json({ ...result, id: result.pageId });
   } catch (error) {
     const message =
       error?.issues?.[0]?.message || error?.message || "Could not create the release.";

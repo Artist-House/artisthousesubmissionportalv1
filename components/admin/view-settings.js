@@ -29,9 +29,7 @@ function PropertySelect({ value, onChange, properties, allowNone = false, noneLa
 
 export default function ViewSettings({ layout, config, updateConfig }) {
   const { properties: allProperties, getProperty } = useProperties();
-  const dateProperties = allProperties.filter((property) =>
-    ["date", "formula-date"].includes(property.type)
-  );
+  const dateProperties = allProperties.filter((property) => property.type === "date");
   const groupableProperties = allProperties.filter((property) =>
     ["select", "multiselect", "checkbox", "text"].includes(property.type)
   );

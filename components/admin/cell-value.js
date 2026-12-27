@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { KIND_LABELS } from "@/lib/admin-form-config";
 
 export function formatDate(value) {
   if (!value) {
@@ -17,7 +18,7 @@ export function formatDate(value) {
 }
 
 export function releaseHref(row) {
-  return `/admin/releases/${encodeURIComponent(row.unified_record_id)}`;
+  return `/admin/releases/${encodeURIComponent(row.id)}`;
 }
 
 export function statusBadgeClass(value) {
@@ -40,13 +41,8 @@ export default function CellValue({ column, row }) {
       );
     case "date":
       return formatDate(value);
-    case "notion-date":
-      // Notion-style jsonb date, either { start, ... } directly or wrapped as
-      // { type: "date", date: { start, ... } } (formula/rollup shape).
-      return formatDate(value?.start || value?.date?.start);
-    case "notion-formula":
-      // Notion formula value: { type: "string", string: "..." }.
-      return value?.string || "—";
+    case "kind":
+      return KIND_LABELS[value] || "—";
     case "url":
       return value ? (
         <a
@@ -63,8 +59,7 @@ export default function CellValue({ column, row }) {
         "—"
       );
     case "relation":
-      // Notion relation: array of linked page ids — show the count.
-      return Array.isArray(value) && value.length ? `${value.length} linked` : "—";
+      return value ? "Linked" : "—";
     case "badge":
       return value ? <span className={statusBadgeClass(value)}>{value}</span> : "—";
     case "tags":

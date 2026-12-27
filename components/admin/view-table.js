@@ -6,8 +6,7 @@ import CellValue, { releaseHref } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
 import { INLINE_EDITABLE } from "@/lib/admin-properties";
 import { useProperties } from "@/components/admin/properties-context";
-import { buildFormValuesFromUnifiedRow } from "@/lib/admin-form-config";
-import { deriveKindFromRow } from "@/lib/unified-mapping";
+import { buildFormValues } from "@/lib/admin-form-config";
 
 function groupLabel(row, property) {
   const value = row[property.key];
@@ -29,7 +28,7 @@ export default function ViewTable({ config, updateConfig }) {
   const grouped = Boolean(config.groupBy);
   const { rows, total, isLoading, error, reload } = useViewRows(config, {
     page: grouped ? 1 : page,
-    pageSize: grouped ? 500 : 50
+    pageSize: grouped ? 1000 : 50
   });
   const [editing, setEditing] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -120,24 +119,23 @@ export default function ViewTable({ config, updateConfig }) {
       return;
     }
 
-    const formValues = buildFormValuesFromUnifiedRow(row, deriveKindFromRow(row));
+    const formValues = buildFormValues(row);
 
     setEditError("");
-    setEditing({ rowId: row.unified_record_id, column: column.key });
+    setEditing({ rowId: row.id, column: column.key });
     setEditValue(formValues[editable.payloadKey] || "");
   }
 
   async function commitEdit(row, column) {
     const editable = INLINE_EDITABLE[column.key];
-    const kind = deriveKindFromRow(row);
-    const payload = buildFormValuesFromUnifiedRow(row, kind);
+    const payload = buildFormValues(row);
 
     payload[editable.payloadKey] = editValue;
     setEditing(null);
 
     try {
       const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}`,
+        `/api/admin/releases/${encodeURIComponent(row.id)}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -161,7 +159,7 @@ export default function ViewTable({ config, updateConfig }) {
 
     try {
       const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.unified_record_id)}/property`,
+        `/api/admin/releases/${encodeURIComponent(row.id)}/property`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -275,11 +273,11 @@ export default function ViewTable({ config, updateConfig }) {
                   </tr>
                 ) : null}
                 {group.rows.map((row) => (
-                  <tr key={row.unified_record_id}>
+                  <tr key={row.id}>
                     {columns.map((column) => {
                       const isEditing =
                         editing &&
-                        editing.rowId === row.unified_record_id &&
+                        editing.rowId === row.id &&
                         editing.column === column.key;
                       const editable = Boolean(INLINE_EDITABLE[column.key]);
                       const isCheckbox = column.type === "checkbox";

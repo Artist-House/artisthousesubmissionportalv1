@@ -24,14 +24,8 @@ function bucketKeys(row, property) {
     return value.length ? value.map(String) : ["No value"];
   }
 
-  if (value && typeof value === "object") {
-    const date = value.start || value.date?.start;
-
-    if (date) {
-      return [String(date).slice(0, 7)];
-    }
-
-    return value.string ? [value.string] : ["No value"];
+  if (value && ["date", "timestamp"].includes(property.type)) {
+    return [value.slice(0, 7)];
   }
 
   if (typeof value === "boolean") {
@@ -56,7 +50,7 @@ function aggregate(rows, property, yProperty, aggregation) {
     }
   }
 
-  const isDate = ["date", "formula-date", "timestamp"].includes(property.type);
+  const isDate = ["date", "timestamp"].includes(property.type);
   const entries = [...buckets.entries()].map(([label, bucketRows]) => {
     let value = bucketRows.length;
 
@@ -226,7 +220,7 @@ function PieChart({ data, height }) {
 }
 
 export default function ViewChart({ config, mini = false }) {
-  const { rows, isLoading, error } = useViewRows(config, { pageSize: 500 });
+  const { rows, isLoading, error } = useViewRows(config, { pageSize: 1000 });
   const property = getViewProperty(config.xProperty || "status");
   const yProperty = config.yProperty ? getViewProperty(config.yProperty) : null;
   const aggregation = config.aggregation || "count";

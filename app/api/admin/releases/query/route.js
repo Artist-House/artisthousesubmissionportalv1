@@ -5,7 +5,7 @@ import { queryReleases } from "@/lib/view-query";
 export const runtime = "nodejs";
 
 // Dynamic query endpoint for user-defined saved views. Read-only: it applies a
-// view configuration (filters, sorts) to the unified table and returns rows.
+// view configuration (filters, sorts) to the release schedule and returns rows.
 export async function POST(request) {
   const session = await readAdminSessionFromRequest(request);
 
