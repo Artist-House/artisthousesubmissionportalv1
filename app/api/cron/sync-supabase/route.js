@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isCronRequest } from "@/lib/cron-auth";
 import { fetchAllReleaseSchedulePages } from "@/lib/notion";
 import {
   getMirrorCounts,
@@ -9,24 +10,9 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-// Invoked by Vercel Cron (see vercel.json). Vercel sends
-// `Authorization: Bearer ${CRON_SECRET}` when the CRON_SECRET env var is set;
-// the SYNC_SECRET header is accepted too so the job can be triggered manually.
-function isAllowed(request) {
-  const cronSecret = process.env.CRON_SECRET;
-  const syncSecret = process.env.SYNC_SECRET;
-  const authorization = request.headers.get("authorization");
-  const provided = request.headers.get("x-sync-secret");
-
-  if (cronSecret && authorization === `Bearer ${cronSecret}`) {
-    return true;
-  }
-
-  return Boolean(syncSecret && provided && provided === syncSecret);
-}
-
+// Invoked by Vercel Cron (see vercel.json).
 export async function GET(request) {
-  if (!isAllowed(request)) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
