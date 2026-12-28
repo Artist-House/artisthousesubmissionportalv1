@@ -722,6 +722,26 @@
   border-color: var(--accent-red);
 }
 
+.admin-ghost-button--danger {
+  color: var(--accent-red);
+}
+
+.admin-removed__facts {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0 0;
+}
+
+.admin-removed__facts dt {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--mid-gray);
+}
+
+.admin-removed__facts dd {
+  margin: 4px 0 0;
+}
+
 .admin-toolbar--view {
   justify-content: space-between;
 }

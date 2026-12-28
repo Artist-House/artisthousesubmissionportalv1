@@ -29,7 +29,7 @@ export default function ReleasesWorkspace(props) {
   );
 }
 
-function WorkspaceInner({ initialViews, initialActive }) {
+function WorkspaceInner({ initialViews, initialActive, canRemove }) {
   const router = useRouter();
   const [views, setViews] = useState(initialViews);
   const [active, setActive] = useState(initialActive);
@@ -169,7 +169,7 @@ function WorkspaceInner({ initialViews, initialActive }) {
   return (
     <div>
       <div className="admin-view-tabs">
-        {BUILTIN_ENTRIES.map(([key, definition]) => (
+        {BUILTIN_ENTRIES.filter(([, definition]) => canRemove || !definition.removed).map(([key, definition]) => (
           <button
             key={key}
             type="button"
