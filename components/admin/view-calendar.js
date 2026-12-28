@@ -4,20 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { releaseHref } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
-import { getViewProperty } from "@/lib/admin-properties";
+import { useProperties } from "@/components/admin/properties-context";
 import { SCHEDULE_CATCHING_UP, saveChanges } from "@/components/admin/save-changes";
-import { hasField } from "@/lib/admin-form-config";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const DRAGGABLE_DATES = {
-  release_date: "releaseDate",
-  pre_order_date: "preorderDate",
-  recording_date: "recordingDate",
-  socials_release_date: "socialReleaseDate",
-  creation_date: "creationDate",
-  premiere_date: "premiereDate"
-};
 
 function currentMonthKey() {
   const now = new Date();
@@ -59,7 +49,7 @@ export default function ViewCalendar({ config, mini = false }) {
   const [month, setMonth] = useState(currentMonthKey());
   const [dragError, setDragError] = useState("");
   const dateKey = config.dateProperty || "release_date";
-  const property = getViewProperty(dateKey);
+  const property = useProperties().getProperty(dateKey);
   const { rows, isLoading, error, reload } = useViewRows(config, {
     pageSize: 500,
     month,
@@ -111,21 +101,15 @@ export default function ViewCalendar({ config, mini = false }) {
 
   async function moveRecord(rowId, day) {
     const row = rows.find((candidate) => candidate.id === rowId);
-    const payloadKey = DRAGGABLE_DATES[dateKey];
 
-    if (!row || !payloadKey || row[dateKey] === day) {
+    if (!row || !property?.editable || row[dateKey] === day) {
       return;
     }
 
     setDragError("");
 
-    if (!hasField(row.kind, payloadKey)) {
-      setDragError("This date property isn't editable for that submission type.");
-      return;
-    }
-
     try {
-      const { syncWarning } = await saveChanges(row.id, { [payloadKey]: day });
+      const { syncWarning } = await saveChanges(row.id, { [dateKey]: day });
 
       if (syncWarning) {
         setDragError(SCHEDULE_CATCHING_UP);
@@ -224,7 +208,7 @@ export default function ViewCalendar({ config, mini = false }) {
                     key={row.id}
                     href={releaseHref(row)}
                     className="admin-calendar__pill"
-                    draggable={!mini && Boolean(DRAGGABLE_DATES[dateKey])}
+                    draggable={!mini && Boolean(property?.editable)}
                     onDragStart={(event) =>
                       event.dataTransfer.setData("text/rowid", row.id)
                     }

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import ReleaseDetail from "@/components/admin/release-detail";
+import ReleaseRecord from "@/components/admin/release-record";
 import { RemovedRelease } from "@/components/admin/remove-release";
 import { editsInBeacon, getReleaseOrRemoved } from "@/lib/release-schedule";
+import { describeFields } from "@/lib/schema-fields";
 
 export default async function AdminReleaseDetailPage({ params }) {
   const { id } = await params;
@@ -19,6 +20,6 @@ export default async function AdminReleaseDetailPage({ params }) {
   return row.archived_at ? (
     <RemovedRelease row={row} />
   ) : (
-    <ReleaseDetail row={row} kind={row.kind} canRemove={canRemove} />
+    <ReleaseRecord row={row} fields={await describeFields()} canRemove={canRemove} />
   );
 }

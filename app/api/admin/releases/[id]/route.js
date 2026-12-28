@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
 import { getRelease } from "@/lib/release-schedule";
-import { updateRelease } from "@/lib/releases";
-import { parseAdminChanges } from "@/lib/validation";
+import { updateColumns } from "@/lib/releases";
 
 export const runtime = "nodejs";
 
@@ -45,28 +44,18 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: "Release not found." }, { status: 404 });
     }
 
-    const { changes } = await request.json();
+    const { columns } = await request.json();
 
-    // Pages opened before this version sent the whole form, which overwrote
-    // fields nobody had touched.
-    if (!changes) {
+    // Pages opened before this version sent the fields under other names.
+    if (!columns) {
       return NextResponse.json(
         { error: "Beacon has been updated. Reload this page, then make your change again." },
         { status: 409 }
       );
     }
 
-    const parsed = parseAdminChanges(row.kind, changes);
-
-    if (!Object.keys(parsed).length) {
-      return NextResponse.json({ ok: true, id: row.id });
-    }
-
-    return NextResponse.json({ ...(await updateRelease(row, parsed, session)), id: row.id });
+    return NextResponse.json(await updateColumns(row, columns, session));
   } catch (error) {
-    const message =
-      error?.issues?.[0]?.message || error?.message || "Could not update the release.";
-
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json({ error: error?.message || "Could not update the release." }, { status: 400 });
   }
 }

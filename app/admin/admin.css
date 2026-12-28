@@ -178,7 +178,6 @@
 
 .admin-table tbody tr:hover {
   background: #f4f4f4;
-  cursor: pointer;
 }
 
 .admin-table tbody tr:last-child td {
@@ -349,6 +348,11 @@
   color: var(--dark-gray);
 }
 
+.admin-field label a {
+  margin-left: 10px;
+  color: var(--accent-red);
+}
+
 .admin-field input,
 .admin-field select,
 .admin-field textarea {
@@ -408,7 +412,7 @@
   margin-top: 32px;
 }
 
-.admin-actions button {
+.admin-actions button:not(.admin-ghost-button) {
   background: var(--accent-red);
   color: var(--white);
   border: none;
@@ -526,7 +530,7 @@
 .admin-calendar__weekdays,
 .admin-calendar__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .admin-calendar__weekdays div {
@@ -868,9 +872,57 @@ th:hover .admin-th-resize {
   cursor: text;
 }
 
-.admin-table__editable input,
-.admin-table__editable textarea,
-.admin-table__editable select {
+.admin-notice {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 50;
+  width: min(640px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  background: var(--black);
+  color: var(--white);
+}
+
+.admin-table__editable {
+  position: relative;
+}
+
+.admin-cell-edit {
+  position: absolute;
+  top: 8px;
+  right: 2px;
+  border: 1px solid var(--light-gray);
+  border-radius: 6px;
+  background: var(--white);
+  padding: 1px 6px;
+  font-size: 0.85rem;
+  color: var(--dark-gray);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.admin-table__editable:hover .admin-cell-edit,
+.admin-cell-edit:focus-visible {
+  opacity: 1;
+}
+
+.admin-cell-edit:hover {
+  color: var(--accent-red);
+}
+
+.admin-cell-editor {
+  min-width: 180px;
+  outline: none;
+}
+
+.admin-cell-editor textarea {
+  min-width: 280px;
+  min-height: 96px;
+}
+
+.admin-cell-editor input,
+.admin-cell-editor textarea,
+.admin-cell-editor select {
   width: 100%;
   border: 1px solid var(--accent-red);
   border-radius: 6px;
@@ -1067,17 +1119,7 @@ th:hover .admin-th-resize {
   background: #efefef;
 }
 
-.admin-record-extras {
-  margin-top: 8px;
-}
-
-.admin-record-extras__checks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 8px;
-}
-
-.admin-record-extras__check {
+.admin-record__check {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1090,18 +1132,99 @@ th:hover .admin-th-resize {
   text-align: left;
 }
 
-.admin-record-extras__check:hover {
+.admin-record__check:hover {
   border-color: var(--accent-red);
 }
 
-.admin-record-extras__check.is-checked {
+.admin-record__check.is-checked {
   border-color: #1d7a3c;
   background: #f2faf5;
 }
 
-.admin-record-extras__check:disabled {
+.admin-record__check:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.admin-record__value {
+  padding: 9px 0;
+  font-size: 0.95rem;
+}
+
+.admin-record__bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 32px;
+  padding: 14px 0;
+  background: var(--off-white);
+  border-top: 1px solid var(--light-gray);
+}
+
+.admin-record__bar .admin-actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+
+.admin-record__bar .admin-banner {
+  margin: 0;
+}
+
+summary.admin-detail__section-title {
+  cursor: pointer;
+}
+
+summary.admin-detail__section-title::marker {
+  content: "▾  ";
+}
+
+details:not([open]) > summary.admin-detail__section-title::marker {
+  content: "▸  ";
+}
+
+details.admin-detail__section:not([open]) > summary {
+  margin-bottom: 0;
+}
+
+.admin-files {
+  margin-top: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.admin-files__kind {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-files__label,
+.admin-files__progress {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--dark-gray);
+}
+
+.admin-files__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-files__list a {
+  color: inherit;
+}
+
+.admin-files__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-files__actions input {
+  display: none;
 }
 
 /* Allowed users */
@@ -1172,7 +1295,18 @@ th:hover .admin-th-resize {
   }
 }
 
+@media (hover: none) {
+  .admin-cell-edit {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 767px) {
+  .admin-files__kind {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
   .admin-header {
     flex-wrap: wrap;
     gap: 12px;

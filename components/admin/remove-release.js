@@ -57,20 +57,18 @@ export function RemoveRelease({ row }) {
   }
 
   return (
-    <div className="admin-detail admin-record-extras">
-      <section className="admin-detail__section">
-        <div className="admin-detail__section-title">Remove</div>
-        {error ? <div className="admin-banner admin-banner--error">{error}</div> : null}
-        <button
-          type="button"
-          className="admin-ghost-button admin-ghost-button--danger"
-          disabled={isSaving}
-          onClick={handleClick}
-        >
-          {isSaving ? "Removing…" : "Remove release"}
-        </button>
-      </section>
-    </div>
+    <section className="admin-detail__section">
+      <div className="admin-detail__section-title">Remove</div>
+      {error ? <div className="admin-banner admin-banner--error">{error}</div> : null}
+      <button
+        type="button"
+        className="admin-ghost-button admin-ghost-button--danger"
+        disabled={isSaving}
+        onClick={handleClick}
+      >
+        {isSaving ? "Removing…" : "Remove release"}
+      </button>
+    </section>
   );
 }
 

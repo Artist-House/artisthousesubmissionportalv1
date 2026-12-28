@@ -61,5 +61,11 @@ export function useViewRows(config, { page = 1, pageSize, month, monthProperty }
     reload();
   }, [reload]);
 
-  return { rows, total, isLoading, error, reload };
+  // An edited release stays where it is, even if it no longer fits the view,
+  // until the view is loaded again.
+  const patchRow = useCallback((id, values) => {
+    setRows((previous) => previous.map((row) => (row.id === id ? { ...row, ...values } : row)));
+  }, []);
+
+  return { rows, total, isLoading, error, reload, patchRow };
 }

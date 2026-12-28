@@ -1,5 +1,6 @@
 "use client";
 
+import FieldInput from "@/components/admin/field-input";
 import { useProperties } from "@/components/admin/properties-context";
 import {
   OPERATOR_LABELS,
@@ -258,7 +259,7 @@ export default function ViewSettings({ layout, config, updateConfig }) {
         {filters.rules.map((rule, index) => {
           const property = getProperty(rule.property) || allProperties[0];
           const operators = OPERATORS_BY_TYPE[property.type] || OPERATORS_BY_TYPE.text;
-          const options = propertyValueOptions(property) || property.options || null;
+          const options = propertyValueOptions(property);
 
           return (
             <div key={index} className="admin-view-settings__rule">
@@ -287,25 +288,14 @@ export default function ViewSettings({ layout, config, updateConfig }) {
                 ))}
               </select>
               {!VALUELESS_OPERATORS.has(rule.op) ? (
-                options ? (
-                  <select
-                    value={rule.value || ""}
-                    onChange={(event) => updateRule(index, { value: event.target.value })}
-                  >
-                    <option value="">—</option>
-                    {options.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type={operatorUsesDateInput(property, rule.op) ? "date" : "text"}
-                    value={rule.value || ""}
-                    onChange={(event) => updateRule(index, { value: event.target.value })}
-                  />
-                )
+                <FieldInput
+                  field={{
+                    input: options ? "select" : operatorUsesDateInput(property, rule.op) ? "date" : "text",
+                    options
+                  }}
+                  value={rule.value}
+                  onChange={(value) => updateRule(index, { value })}
+                />
               ) : null}
               <button
                 type="button"

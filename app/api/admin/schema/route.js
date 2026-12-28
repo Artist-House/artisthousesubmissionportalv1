@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readAdminSessionFromRequest } from "@/lib/admin-auth";
-import { fieldToViewProperty, loadFields } from "@/lib/schema-fields";
+import { describeFields } from "@/lib/schema-fields";
 
 export const runtime = "nodejs";
 
@@ -12,9 +12,7 @@ export async function GET(request) {
   }
 
   try {
-    const fields = await loadFields();
-
-    return NextResponse.json({ ok: true, fields: fields.map(fieldToViewProperty) });
+    return NextResponse.json({ ok: true, fields: await describeFields() });
   } catch (error) {
     return NextResponse.json(
       { error: error?.message || "Could not load the schema." },

@@ -4,23 +4,13 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { releaseHref, statusBadgeClass } from "@/components/admin/cell-value";
 import { useViewRows } from "@/components/admin/use-view-rows";
-import { getViewProperty } from "@/lib/admin-properties";
+import { useProperties } from "@/components/admin/properties-context";
 import { SCHEDULE_CATCHING_UP, saveChanges } from "@/components/admin/save-changes";
-import { hasField } from "@/lib/admin-form-config";
 
 const PX_PER_DAY = { day: 48, week: 18, month: 5, quarter: 2, year: 0.75 };
 
 // Date properties that can be updated by dragging a bar, mapped to the admin
 // payload key that carries them.
-const DRAGGABLE_DATES = {
-  release_date: "releaseDate",
-  pre_order_date: "preorderDate",
-  recording_date: "recordingDate",
-  socials_release_date: "socialReleaseDate",
-  creation_date: "creationDate",
-  premiere_date: "premiereDate"
-};
-
 function daysBetween(a, b) {
   return Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000);
 }
@@ -58,7 +48,7 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
   const dragRef = useRef(null);
 
   const dateKey = config.dateProperty || "release_date";
-  const property = getViewProperty(dateKey);
+  const property = useProperties().getProperty(dateKey);
   const scale = config.scale || "month";
   const pxPerDay = PX_PER_DAY[scale] || 5;
   const showTable = config.showTable !== false && !mini;
@@ -84,7 +74,7 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
   }, [dated]);
 
   function startDrag(event, item) {
-    if (mini || !DRAGGABLE_DATES[dateKey]) {
+    if (mini || !property?.editable) {
       return;
     }
 
@@ -115,17 +105,9 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
       }
 
       const { row, date } = item;
-      const payloadKey = DRAGGABLE_DATES[dateKey];
-
-      if (!hasField(row.kind, payloadKey)) {
-        setDragError("This date property isn't editable for that submission type.");
-        return;
-      }
 
       try {
-        const { syncWarning } = await saveChanges(row.id, {
-          [payloadKey]: addDays(date, deltaDays)
-        });
+        const { syncWarning } = await saveChanges(row.id, { [dateKey]: addDays(date, deltaDays) });
 
         if (syncWarning) {
           setDragError(SCHEDULE_CATCHING_UP);
@@ -206,7 +188,7 @@ export default function ViewTimeline({ config, updateConfig, mini = false }) {
           </div>
         </div>
       </div>
-      {!mini && DRAGGABLE_DATES[dateKey] ? (
+      {!mini && property?.editable ? (
         <div className="admin-count" style={{ marginTop: 8 }}>
           Drag a bar horizontally to change its {property.label}. Bars snap to days.
         </div>

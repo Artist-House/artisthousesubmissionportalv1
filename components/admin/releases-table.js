@@ -1,15 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ADMIN_VIEWS } from "@/lib/admin-views";
-import { getViewProperty } from "@/lib/admin-properties";
-import CellValue, { releaseHref } from "@/components/admin/cell-value";
+import { useInlineEditing } from "@/components/admin/inline-editing";
 
 // Renderer for the built-in (system) views. Tab switching lives in
 // releases-workspace.js; this component only loads and displays one view.
 export default function ReleasesTable({ viewKey, initialQuery = "" }) {
-  const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
@@ -82,29 +79,14 @@ export default function ReleasesTable({ viewKey, initialQuery = "" }) {
     load(query, nextPage);
   }
 
-  async function toggleCheckbox(row, column) {
-    setError("");
-
-    try {
-      const response = await fetch(
-        `/api/admin/releases/${encodeURIComponent(row.id)}/property`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ column: column.key, value: !row[column.key] })
-        }
-      );
-      const body = await response.json();
-
-      if (!response.ok) {
-        throw new Error(body?.error || "Could not update the checkbox.");
-      }
-
-      load(query, page);
-    } catch (toggleError) {
-      setError(toggleError.message);
-    }
-  }
+  const { notice, renderCell } = useInlineEditing(
+    (id, values) =>
+      setData((previous) => ({
+        ...previous,
+        rows: previous.rows.map((row) => (row.id === id ? { ...row, ...values } : row))
+      })),
+    { readOnly: Boolean(ADMIN_VIEWS[viewKey]?.removed) }
+  );
 
   const columns = data?.view?.columns || ADMIN_VIEWS[viewKey]?.columns || [];
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -123,6 +105,7 @@ export default function ReleasesTable({ viewKey, initialQuery = "" }) {
       </div>
 
       {error ? <div className="admin-banner admin-banner--error">{error}</div> : null}
+      {notice}
 
       <div className="admin-table-wrap">
         {isLoading ? (
@@ -140,33 +123,7 @@ export default function ReleasesTable({ viewKey, initialQuery = "" }) {
             </thead>
             <tbody>
               {data.rows.map((row) => (
-                <tr key={row.id} onClick={() => router.push(releaseHref(row))}>
-                  {columns.map((column) => {
-                    const isCheckbox =
-                      column.render === "check" &&
-                      getViewProperty(column.key)?.type === "checkbox";
-
-                    return (
-                      <td key={column.key}>
-                        {isCheckbox ? (
-                          <button
-                            type="button"
-                            className="admin-check-toggle"
-                            title={`Click to ${row[column.key] ? "uncheck" : "check"} ${column.label}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              toggleCheckbox(row, column);
-                            }}
-                          >
-                            <CellValue column={column} row={row} />
-                          </button>
-                        ) : (
-                          <CellValue column={column} row={row} />
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
+                <tr key={row.id}>{columns.map((column) => renderCell(row, column))}</tr>
               ))}
             </tbody>
           </table>

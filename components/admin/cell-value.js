@@ -29,7 +29,7 @@ export function statusBadgeClass(value) {
   return `admin-badge admin-badge--status-${slug}`;
 }
 
-export default function CellValue({ column, row }) {
+export default function CellValue({ column, row, options }) {
   const value = row[column.key];
 
   switch (column.render) {
@@ -59,7 +59,7 @@ export default function CellValue({ column, row }) {
         "—"
       );
     case "relation":
-      return value ? "Linked" : "—";
+      return value ? options?.find((option) => option.value === value)?.label || "Linked" : "—";
     case "badge":
       return value ? <span className={statusBadgeClass(value)}>{value}</span> : "—";
     case "tags":

@@ -2,103 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import FieldInput from "@/components/admin/field-input";
 import { SCHEDULE_CATCHING_UP } from "@/components/admin/save-changes";
-import {
-  changedValues,
-  FIELDS_BY_KIND,
-  getAdminFormErrors,
-  KIND_LABELS
-} from "@/lib/admin-form-config";
+import { FIELDS_BY_KIND, getAdminFormErrors, KIND_LABELS } from "@/lib/admin-form-config";
 
-function FieldInput({ field, value, onChange }) {
-  if (field.input === "textarea") {
-    return (
-      <textarea
-        value={value || ""}
-        onChange={(event) => onChange(field.key, event.target.value)}
-      />
-    );
-  }
-
-  if (field.input === "select") {
-    return (
-      <select
-        value={value || ""}
-        onChange={(event) => onChange(field.key, event.target.value)}
-      >
-        <option value="">—</option>
-        {value && !field.options.includes(value) ? <option value={value}>{value}</option> : null}
-        {field.options.map((option) => (
-          <option key={option} value={option}>
-            {field.optionLabels?.[option] || option}
-          </option>
-        ))}
-      </select>
-    );
-  }
-
-  if (field.input === "select-or-text") {
-    const isKnown = !value || field.options.includes(value);
-
-    return (
-      <select
-        value={isKnown ? value || "" : "__custom__"}
-        onChange={(event) => onChange(field.key, event.target.value)}
-      >
-        <option value="">—</option>
-        {field.options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-        {!isKnown ? <option value="__custom__">{value}</option> : null}
-      </select>
-    );
-  }
-
-  if (field.input === "multiselect") {
-    const selected = Array.isArray(value) ? value : [];
-
-    return (
-      <div className="admin-multiselect">
-        {field.options.map((option) => {
-          const isSelected = selected.includes(option);
-
-          return (
-            <button
-              key={option}
-              type="button"
-              className={`admin-multiselect__option${isSelected ? " is-selected" : ""}`}
-              onClick={() =>
-                onChange(
-                  field.key,
-                  isSelected
-                    ? selected.filter((item) => item !== option)
-                    : [...selected, option]
-                )
-              }
-            >
-              {option}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  return (
-    <input
-      type={field.input === "date" ? "date" : field.input === "url" ? "url" : "text"}
-      value={value || ""}
-      onChange={(event) => onChange(field.key, event.target.value)}
-    />
-  );
-}
-
-// `editing` an existing release sends onSubmit only the fields that changed.
-export default function ReleaseForm({ kind, initialValues, onSubmit, backHref, editing = false }) {
+// The form for a new release. One that exists has its own page: release-record.js.
+export default function ReleaseForm({ kind, initialValues, onSubmit, backHref }) {
   const [values, setValues] = useState(initialValues);
-  const [saved, setSaved] = useState(initialValues);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -131,7 +41,7 @@ export default function ReleaseForm({ kind, initialValues, onSubmit, backHref, e
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const errors = getAdminFormErrors(kind, values, editing ? saved : null);
+    const errors = getAdminFormErrors(kind, values);
 
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
@@ -141,22 +51,11 @@ export default function ReleaseForm({ kind, initialValues, onSubmit, backHref, e
     }
 
     setFieldErrors({});
-
-    const submitted = editing ? changedValues(kind, saved, values) : values;
-
-    if (!Object.keys(submitted).length) {
-      setStatus("success");
-      setMessage("Nothing has changed since the last save.");
-      return;
-    }
-
     setStatus("saving");
     setMessage("");
 
     try {
-      const result = await onSubmit(submitted);
-
-      setSaved((previous) => ({ ...previous, ...submitted }));
+      const result = await onSubmit(values);
 
       if (result?.syncWarning) {
         setStatus("warning");
@@ -193,7 +92,12 @@ export default function ReleaseForm({ kind, initialValues, onSubmit, backHref, e
                   {field.label}
                   {field.required ? " *" : ""}
                 </label>
-                <FieldInput field={field} value={values[field.key]} onChange={handleChange} />
+                <FieldInput
+                  field={field}
+                  id={`admin-field-${field.key}`}
+                  value={values[field.key]}
+                  onChange={(value) => handleChange(field.key, value)}
+                />
                 {fieldErrors[field.key] ? (
                   <span className="admin-field__error">{fieldErrors[field.key]}</span>
                 ) : null}
